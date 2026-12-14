@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { CheckCircle2, Quote, Users, Building2, BookOpen, Eye, Target } from 'lucide-react';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, assetUrl } from '@/lib/api';
 
 export function AboutPage() {
   const { data: settingsData } = useQuery({
@@ -79,7 +79,7 @@ export function AboutPage() {
           </div>
           <div className="lg:col-span-5">
             <img
-              src="/images/school-library.jpg"
+              src={assetUrl('/images/school-library.jpg')}
               alt="Mother Haleema (RA) Public School Library"
               className="rounded-[20px] shadow-lg w-full h-80 object-cover"
             />

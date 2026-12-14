@@ -17,7 +17,7 @@ import {
   Quote,
   X,
 } from 'lucide-react';
-import { apiFetch, SchoolClass, Notice, AcademicEvent, Achievement, GalleryAlbum } from '@/lib/api';
+import { apiFetch, assetUrl, SchoolClass, Notice, AcademicEvent, Achievement, GalleryAlbum } from '@/lib/api';
 
 interface HomeData {
   settings: Record<string, string>;
@@ -115,7 +115,7 @@ export function HomePage() {
       {/* B. Hero Section */}
       <section className="relative min-h-[560px] lg:min-h-[640px] flex items-center overflow-hidden bg-[#00243D]">
         <img
-          src="/images/hero-campus.jpg"
+          src={assetUrl('/images/hero-campus.jpg')}
           alt="Mother Haleema (RA) Public School campus and students"
           className="absolute inset-0 w-full h-full object-cover object-center"
         />
@@ -194,7 +194,7 @@ export function HomePage() {
           <div className="lg:col-span-6">
             <div className="relative rounded-[20px] overflow-hidden shadow-xl">
               <img
-                src="/images/students-learning.jpg"
+                src={assetUrl('/images/students-learning.jpg')}
                 alt="Students collaborating at Mother Haleema (RA) Public School"
                 loading="lazy"
                 className="w-full h-[420px] object-cover"
@@ -605,20 +605,38 @@ export function HomePage() {
               : [
                   {
                     id: 'p1',
-                    url: '/images/hero-classroom.jpg',
-                    caption: 'Interactive Classroom Learning',
-                    category: 'Classroom Activities',
+                    url: '/images/gallery/mhps-annual-day-stage.png',
+                    caption: 'Annual Day Cultural Performance',
+                    category: 'Annual Functions',
                   },
                   {
                     id: 'p2',
-                    url: '/images/students-learning.jpg',
-                    caption: 'Collaborative Student Activities',
-                    category: 'Classroom Activities',
+                    url: '/images/gallery/mhps-independence-day.jpg',
+                    caption: 'Independence Day Felicitation',
+                    category: 'Independence Day',
                   },
                   {
                     id: 'p3',
-                    url: '/images/school-library.jpg',
-                    caption: 'School Reading & Library Space',
+                    url: '/images/gallery/mhps-iit-visit.png',
+                    caption: 'Educational Seminar & Exposure Visit',
+                    category: 'School Events',
+                  },
+                  {
+                    id: 'p4',
+                    url: '/images/gallery/mhps-craft-activity.jpg',
+                    caption: 'Creative Art & Craft Activity',
+                    category: 'Classroom Activities',
+                  },
+                  {
+                    id: 'p5',
+                    url: '/images/gallery/mhps-assembly.jpg',
+                    caption: 'Student Assembly & Interactive Session',
+                    category: 'Classroom Activities',
+                  },
+                  {
+                    id: 'p6',
+                    url: '/images/gallery/mhps-podium-award.jpg',
+                    caption: 'Podium Certificate Presentation',
                     category: 'School Events',
                   },
                 ]
@@ -626,11 +644,11 @@ export function HomePage() {
               <button
                 key={photo.id}
                 type="button"
-                onClick={() => setLightboxImage({ url: photo.url, caption: photo.caption })}
+                onClick={() => setLightboxImage({ url: assetUrl(photo.url), caption: photo.caption })}
                 className="group relative rounded-[20px] overflow-hidden shadow-md aspect-[4/3] text-left"
               >
                 <img
-                  src={photo.url}
+                  src={assetUrl(photo.url)}
                   alt={photo.caption}
                   loading="lazy"
                   className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"

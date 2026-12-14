@@ -1,7 +1,66 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Image as ImageIcon, X } from 'lucide-react';
-import { apiFetch, GalleryAlbum } from '@/lib/api';
+import { apiFetch, assetUrl, GalleryAlbum } from '@/lib/api';
+
+const STATIC_GALLERY_ALBUMS: GalleryAlbum[] = [
+  {
+    id: 'static-annual',
+    title: 'Annual Day Celebrations',
+    slug: 'annual-day-celebrations',
+    category: 'Annual Functions',
+    description: 'Annual Day stage performances, student anchoring, and prize distribution at Mother Haleema (RA) Public School.',
+    eventDate: '2024-12-20',
+    mediaType: 'PHOTO',
+    images: [
+      { id: 'sa1', caption: 'Students performing on stage during the MHPS Annual Day celebration', imageUrl: '/images/gallery/mhps-annual-day-stage.png' },
+      { id: 'sa2', caption: 'Student hosts anchoring the Annual Day program at MHPS', imageUrl: '/images/gallery/mhps-annual-day-anchors.png' },
+      { id: 'sa3', caption: 'Award and certificate presentation during Annual Day', imageUrl: '/images/gallery/mhps-annual-day-prizes.png' },
+    ],
+  },
+  {
+    id: 'static-events',
+    title: 'School Events & Educational Visits',
+    slug: 'school-events-educational-visits',
+    category: 'School Events',
+    description: 'Award presentations, Fancy Dress & Art & Craft competitions, and educational exposure visits.',
+    eventDate: '2025-02-15',
+    mediaType: 'PHOTO',
+    images: [
+      { id: 'se1', caption: 'MHPS students during an academic seminar & exposure visit', imageUrl: '/images/gallery/mhps-iit-visit.png' },
+      { id: 'se2', caption: 'School leadership and guests at the Fancy Dress and Art & Craft program', imageUrl: '/images/gallery/mhps-art-craft-event.png' },
+      { id: 'se3', caption: 'Teacher presenting certificates to students at the MHPS podium', imageUrl: '/images/gallery/mhps-podium-award.jpg' },
+      { id: 'se4', caption: 'Students receiving awards on the school stage', imageUrl: '/images/gallery/mhps-stage-award-1.png' },
+    ],
+  },
+  {
+    id: 'static-indep',
+    title: 'Independence Day Celebration',
+    slug: 'independence-day-celebration',
+    category: 'Independence Day',
+    description: 'Independence Day program, award felicitation, and campus celebrations at Mother Haleema (RA) Public School.',
+    eventDate: '2025-08-15',
+    mediaType: 'PHOTO',
+    images: [
+      { id: 'si1', caption: 'Independence Day celebration and student award presentation at MHPS', imageUrl: '/images/gallery/mhps-independence-day.jpg' },
+      { id: 'si2', caption: 'School leadership and faculty members during national celebration', imageUrl: '/images/gallery/mhps-faculty-celebration.jpg' },
+      { id: 'si3', caption: 'Students performing on stage during Independence Day celebrations', imageUrl: '/images/gallery/mhps-independence-performance.png' },
+    ],
+  },
+  {
+    id: 'static-craft',
+    title: 'Student Activities & Creative Crafts',
+    slug: 'student-activities-creative-crafts',
+    category: 'Classroom Activities',
+    description: 'Students participating in assembly, group learning, and hands-on art and craft activities.',
+    eventDate: '2025-09-10',
+    mediaType: 'PHOTO',
+    images: [
+      { id: 'sc1', caption: 'Students showcasing handmade decorative flower pots during activity session', imageUrl: '/images/gallery/mhps-craft-activity.jpg' },
+      { id: 'sc2', caption: 'Students gathered together for morning assembly and interactive session', imageUrl: '/images/gallery/mhps-assembly.jpg' },
+    ],
+  },
+];
 
 const GALLERY_CATEGORIES = [
   'ALL',
@@ -28,7 +87,11 @@ export function GalleryPage() {
       ),
   });
 
-  const albums = data?.albums || [];
+  const apiAlbums = data?.albums || [];
+  const albums =
+    apiAlbums.length > 0
+      ? apiAlbums
+      : STATIC_GALLERY_ALBUMS.filter((a) => category === 'ALL' || a.category === category);
 
   return (
     <div className="bg-white min-h-screen">
@@ -107,12 +170,12 @@ export function GalleryPage() {
                         key={img.id}
                         type="button"
                         onClick={() =>
-                          setLightbox({ url: img.imageUrl, caption: img.caption || album.title })
+                          setLightbox({ url: assetUrl(img.imageUrl), caption: img.caption || album.title })
                         }
                         className="group relative rounded-[20px] overflow-hidden aspect-[4/3] shadow-sm bg-[#E6F0F8]"
                       >
                         <img
-                          src={img.imageUrl}
+                          src={assetUrl(img.imageUrl)}
                           alt={img.caption || album.title}
                           loading="lazy"
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
