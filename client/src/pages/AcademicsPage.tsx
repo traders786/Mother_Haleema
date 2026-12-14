@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { BookOpen, ArrowRight, Calendar, FileCheck2 } from 'lucide-react';
 import { apiFetch, SchoolClass } from '@/lib/api';
+import { STATIC_CLASSES } from '@/lib/staticAcademics';
 
 const STAGES = [
   { key: 'PRE_PRIMARY', title: 'Pre-Primary Wing', subtitle: 'Nursery, LKG & UKG' },
@@ -24,7 +25,7 @@ export function AcademicsPage() {
       ),
   });
 
-  const classes = data?.classes || [];
+  const classes = data?.classes?.length ? data.classes : STATIC_CLASSES;
 
   return (
     <div className="bg-white">

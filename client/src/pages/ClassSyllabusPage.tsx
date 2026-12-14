@@ -2,7 +2,12 @@ import { useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { BookOpen, ChevronDown, Download, FileText, Info } from 'lucide-react';
-import { apiFetch, SchoolClass } from '@/lib/api';
+import { apiFetch, assetUrl, SchoolClass } from '@/lib/api';
+import {
+  STATIC_CLASSES,
+  STATIC_ACADEMIC_YEARS,
+  getStaticSyllabusForSlug,
+} from '@/lib/staticAcademics';
 
 interface SyllabusDetail {
   schoolClass: SchoolClass & {
@@ -58,16 +63,18 @@ export function ClassSyllabusPage() {
       ),
   });
 
-  const { data, isLoading } = useQuery({
+  const { data: apiDetail, isLoading } = useQuery({
     queryKey: ['class-syllabus', slug, selectedYearId],
     queryFn: () =>
       apiFetch<SyllabusDetail>(
         `/api/public/classes/${slug}/syllabus${selectedYearId ? `?academicYearId=${selectedYearId}` : ''}`
       ),
+    retry: 1,
   });
 
-  const classes = classesData?.classes || [];
-  const years = yearsData?.years || [];
+  const classes = classesData?.classes?.length ? classesData.classes : STATIC_CLASSES;
+  const years = yearsData?.years?.length ? yearsData.years : STATIC_ACADEMIC_YEARS;
+  const data = apiDetail || (!isLoading ? getStaticSyllabusForSlug(slug) : undefined);
 
   return (
     <div className="bg-white min-h-screen">
@@ -215,14 +222,15 @@ export function ClassSyllabusPage() {
                         <div className="flex items-center gap-3">
                           {syl.pdfUrl && (
                             <a
-                              href={syl.pdfUrl}
+                              href={assetUrl(syl.pdfUrl)}
+                              download={syl.pdfFileName || undefined}
                               target="_blank"
                               rel="noreferrer"
                               onClick={(e) => e.stopPropagation()}
-                              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#FAA011] text-[#00243D] text-xs font-bold"
+                              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#FAA011] text-[#00243D] text-xs font-bold hover:bg-[#F9B101]"
                             >
                               <Download className="w-3.5 h-3.5" />
-                              <span>PDF</span>
+                              <span>Download PDF</span>
                             </a>
                           )}
                           <ChevronDown
