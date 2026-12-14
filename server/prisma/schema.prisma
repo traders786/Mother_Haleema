@@ -1,0 +1,513 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ==============================================================================
+// 1. AUTHENTICATION & RBAC
+// ==============================================================================
+
+model Role {
+  id          String           @id @default(uuid()) @db.Uuid
+  name        String           @unique // SUPER_ADMIN, ACADEMIC_ADMIN, ADMISSION_ADMIN, CONTENT_ADMIN
+  displayName String
+  description String?
+  createdAt   DateTime         @default(now()) @map("created_at")
+  updatedAt   DateTime         @updatedAt @map("updated_at")
+  users       User[]
+  permissions RolePermission[]
+
+  @@map("roles")
+}
+
+model Permission {
+  id          String           @id @default(uuid()) @db.Uuid
+  code        String           @unique // e.g. "syllabus:write", "admissions:manage"
+  module      String
+  description String?
+  createdAt   DateTime         @default(now()) @map("created_at")
+  updatedAt   DateTime         @updatedAt @map("updated_at")
+  roles       RolePermission[]
+
+  @@map("permissions")
+}
+
+model RolePermission {
+  roleId       String     @map("role_id") @db.Uuid
+  permissionId String     @map("permission_id") @db.Uuid
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+model User {
+  id           String     @id @default(uuid()) @db.Uuid
+  name         String
+  email        String     @unique
+  passwordHash String     @map("password_hash")
+  roleId       String     @map("role_id") @db.Uuid
+  role         Role       @relation(fields: [roleId], references: [id])
+  isActive     Boolean    @default(true) @map("is_active")
+  lastLoginAt  DateTime?  @map("last_login_at")
+  deletedAt    DateTime?  @map("deleted_at")
+  createdAt    DateTime   @default(now()) @map("created_at")
+  updatedAt    DateTime   @updatedAt @map("updated_at")
+  auditLogs    AuditLog[]
+
+  @@index([roleId])
+  @@map("users")
+}
+
+model AuditLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String?  @map("user_id") @db.Uuid
+  user       User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action     String   // CREATE, UPDATE, DELETE, PUBLISH, LOGIN, STATUS_CHANGE
+  entityType String   @map("entity_type")
+  entityId   String?  @map("entity_id")
+  details    Json?
+  ipAddress  String?  @map("ip_address")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@index([userId])
+  @@index([entityType, entityId])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+// ==============================================================================
+// 2. ACADEMICS & SYLLABUS MANAGEMENT
+// ==============================================================================
+
+model AcademicYear {
+  id          String          @id @default(uuid()) @db.Uuid
+  name        String          @unique // e.g. "2026-27", "2023-24"
+  startDate   DateTime?       @map("start_date")
+  endDate     DateTime?       @map("end_date")
+  isCurrent   Boolean         @default(false) @map("is_current")
+  isArchived  Boolean         @default(false) @map("is_archived")
+  createdAt   DateTime        @default(now()) @map("created_at")
+  updatedAt   DateTime        @updatedAt @map("updated_at")
+  syllabi     Syllabus[]
+  assignments Assignment[]
+  events      AcademicEvent[]
+
+  @@map("academic_years")
+}
+
+model SchoolClass {
+  id          String       @id @default(uuid()) @db.Uuid
+  name        String       @unique // Nursery, LKG, UKG, Class I .. Class X
+  slug        String       @unique // nursery, lkg, ukg, class-1 .. class-10
+  level       String       // PRE_PRIMARY, PRIMARY, MIDDLE, SECONDARY
+  displayOrder Int         @map("display_order")
+  description String?
+  imageUrl    String?      @map("image_url")
+  isActive    Boolean      @default(true) @map("is_active")
+  createdAt   DateTime     @default(now()) @map("created_at")
+  updatedAt   DateTime     @updatedAt @map("updated_at")
+  sections    Section[]
+  subjects    Subject[]
+  syllabi     Syllabus[]
+  assignments Assignment[]
+
+  @@index([displayOrder])
+  @@map("classes")
+}
+
+model Section {
+  id          String       @id @default(uuid()) @db.Uuid
+  name        String       // A, B, etc.
+  classId     String       @map("class_id") @db.Uuid
+  schoolClass SchoolClass  @relation(fields: [classId], references: [id], onDelete: Cascade)
+  createdAt   DateTime     @default(now()) @map("created_at")
+  updatedAt   DateTime     @updatedAt @map("updated_at")
+  assignments Assignment[]
+
+  @@unique([classId, name])
+  @@map("sections")
+}
+
+model Subject {
+  id          String       @id @default(uuid()) @db.Uuid
+  name        String
+  code        String?
+  description String?
+  displayOrder Int         @default(0) @map("display_order")
+  classId     String       @map("class_id") @db.Uuid
+  schoolClass SchoolClass  @relation(fields: [classId], references: [id], onDelete: Cascade)
+  isActive    Boolean      @default(true) @map("is_active")
+  createdAt   DateTime     @default(now()) @map("created_at")
+  updatedAt   DateTime     @updatedAt @map("updated_at")
+  syllabi     Syllabus[]
+  assignments Assignment[]
+
+  @@unique([classId, name])
+  @@index([classId, displayOrder])
+  @@map("subjects")
+}
+
+model Syllabus {
+  id                 String         @id @default(uuid()) @db.Uuid
+  academicYearId     String         @map("academic_year_id") @db.Uuid
+  academicYear       AcademicYear   @relation(fields: [academicYearId], references: [id], onDelete: Cascade)
+  classId            String         @map("class_id") @db.Uuid
+  schoolClass        SchoolClass    @relation(fields: [classId], references: [id], onDelete: Cascade)
+  subjectId          String         @map("subject_id") @db.Uuid
+  subject            Subject        @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  title              String
+  overview           String?
+  learningOutcomes   String?        @map("learning_outcomes")
+  referenceMaterials String?        @map("reference_materials")
+  pdfUrl             String?        @map("pdf_url")
+  pdfFileName        String?        @map("pdf_file_name")
+  isPublished        Boolean        @default(false) @map("is_published")
+  isDraft            Boolean        @default(true) @map("is_draft")
+  verificationNote   String?        @map("verification_note")
+  deletedAt          DateTime?      @map("deleted_at")
+  createdAt          DateTime       @default(now()) @map("created_at")
+  updatedAt          DateTime       @updatedAt @map("updated_at")
+  terms              SyllabusTerm[]
+
+  @@unique([academicYearId, classId, subjectId])
+  @@index([academicYearId, classId])
+  @@map("syllabus")
+}
+
+model SyllabusTerm {
+  id           String            @id @default(uuid()) @db.Uuid
+  syllabusId   String            @map("syllabus_id") @db.Uuid
+  syllabus     Syllabus          @relation(fields: [syllabusId], references: [id], onDelete: Cascade)
+  name         String            // Term 1, Term 2
+  displayOrder Int               @default(0) @map("display_order")
+  createdAt    DateTime          @default(now()) @map("created_at")
+  updatedAt    DateTime          @updatedAt @map("updated_at")
+  chapters     SyllabusChapter[]
+
+  @@index([syllabusId, displayOrder])
+  @@map("syllabus_terms")
+}
+
+model SyllabusChapter {
+  id           String          @id @default(uuid()) @db.Uuid
+  termId       String          @map("term_id") @db.Uuid
+  term         SyllabusTerm    @relation(fields: [termId], references: [id], onDelete: Cascade)
+  unitName     String?         @map("unit_name")
+  title        String
+  description  String?
+  displayOrder Int             @default(0) @map("display_order")
+  createdAt    DateTime        @default(now()) @map("created_at")
+  updatedAt    DateTime        @updatedAt @map("updated_at")
+  topics       SyllabusTopic[]
+
+  @@index([termId, displayOrder])
+  @@map("syllabus_chapters")
+}
+
+model SyllabusTopic {
+  id           String          @id @default(uuid()) @db.Uuid
+  chapterId    String          @map("chapter_id") @db.Uuid
+  chapter      SyllabusChapter @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+  title        String
+  objectives   String?
+  displayOrder Int             @default(0) @map("display_order")
+  createdAt    DateTime        @default(now()) @map("created_at")
+  updatedAt    DateTime        @updatedAt @map("updated_at")
+
+  @@index([chapterId, displayOrder])
+  @@map("syllabus_topics")
+}
+
+// ==============================================================================
+// 3. ASSIGNMENTS & STUDENT CORNER
+// ==============================================================================
+
+model Assignment {
+  id               String                 @id @default(uuid()) @db.Uuid
+  title            String
+  description      String?
+  assignmentType   String                 @map("assignment_type") // DAILY_HOMEWORK, HOLIDAY_HOMEWORK, SUMMER_VACATION, WINTER_VACATION, PROJECT_WORK, WORKSHEET, STUDY_MATERIAL
+  academicYearId   String                 @map("academic_year_id") @db.Uuid
+  academicYear     AcademicYear           @relation(fields: [academicYearId], references: [id], onDelete: Cascade)
+  classId          String                 @map("class_id") @db.Uuid
+  schoolClass      SchoolClass            @relation(fields: [classId], references: [id], onDelete: Cascade)
+  sectionId        String?                @map("section_id") @db.Uuid
+  section          Section?               @relation(fields: [sectionId], references: [id], onDelete: SetNull)
+  subjectId        String?                @map("subject_id") @db.Uuid
+  subject          Subject?               @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+  uploadDate       DateTime               @default(now()) @map("upload_date")
+  submissionDate   DateTime?              @map("submission_date")
+  isPublished      Boolean                @default(true) @map("is_published")
+  isArchived       Boolean                @default(false) @map("is_archived")
+  historicalNote   String?                @map("historical_note")
+  deletedAt        DateTime?              @map("deleted_at")
+  createdAt        DateTime               @default(now()) @map("created_at")
+  updatedAt        DateTime               @updatedAt @map("updated_at")
+  attachments      AssignmentAttachment[]
+
+  @@index([academicYearId, classId])
+  @@index([assignmentType, isArchived])
+  @@map("assignments")
+}
+
+model AssignmentAttachment {
+  id           String     @id @default(uuid()) @db.Uuid
+  assignmentId String     @map("assignment_id") @db.Uuid
+  assignment   Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  fileName     String     @map("file_name")
+  fileUrl      String     @map("file_url")
+  mimeType     String     @map("mime_type")
+  fileSize     Int        @map("file_size")
+  createdAt    DateTime   @default(now()) @map("created_at")
+
+  @@index([assignmentId])
+  @@map("assignment_attachments")
+}
+
+// ==============================================================================
+// 4. NOTICES & ACADEMIC CALENDAR
+// ==============================================================================
+
+model NoticeCategory {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String   @unique
+  slug      String   @unique
+  color     String?
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+  notices   Notice[]
+
+  @@map("notice_categories")
+}
+
+model Notice {
+  id             String         @id @default(uuid()) @db.Uuid
+  title          String
+  summary        String
+  content        String?
+  audience       String         @default("All Students & Parents")
+  categoryId     String         @map("category_id") @db.Uuid
+  category       NoticeCategory @relation(fields: [categoryId], references: [id])
+  publishedDate  DateTime       @default(now()) @map("published_date")
+  attachmentUrl  String?        @map("attachment_url")
+  attachmentName String?        @map("attachment_name")
+  isPinned       Boolean        @default(false) @map("is_pinned")
+  isPublished    Boolean        @default(true) @map("is_published")
+  isArchived     Boolean        @default(false) @map("is_archived")
+  deletedAt      DateTime?      @map("deleted_at")
+  createdAt      DateTime       @default(now()) @map("created_at")
+  updatedAt      DateTime       @updatedAt @map("updated_at")
+
+  @@index([categoryId])
+  @@index([publishedDate, isPublished])
+  @@map("notices")
+}
+
+model AcademicEvent {
+  id             String        @id @default(uuid()) @db.Uuid
+  title          String
+  description    String?
+  category       String        // HOLIDAY, EXAMINATION, EVENT, PTM, ASSIGNMENT_DEADLINE, GENERAL
+  startDate      DateTime      @map("start_date")
+  endDate        DateTime?     @map("end_date")
+  academicYearId String?       @map("academic_year_id") @db.Uuid
+  academicYear   AcademicYear? @relation(fields: [academicYearId], references: [id], onDelete: SetNull)
+  isPublished    Boolean       @default(true) @map("is_published")
+  isVerified     Boolean       @default(false) @map("is_verified")
+  deletedAt      DateTime?     @map("deleted_at")
+  createdAt      DateTime      @default(now()) @map("created_at")
+  updatedAt      DateTime      @updatedAt @map("updated_at")
+
+  @@index([startDate, isPublished])
+  @@map("academic_events")
+}
+
+// ==============================================================================
+// 5. ADMISSIONS & ENQUIRIES
+// ==============================================================================
+
+model AdmissionEnquiry {
+  id               String   @id @default(uuid()) @db.Uuid
+  referenceNumber  String   @unique @map("reference_number")
+  studentName      String   @map("student_name")
+  dateOfBirth      DateTime @map("date_of_birth")
+  gender           String
+  applyingForClass String   @map("applying_for_class")
+  fatherName       String   @map("father_name")
+  motherName       String   @map("mother_name")
+  mobileNumber     String   @map("mobile_number")
+  email            String?
+  residentialAddr  String   @map("residential_address")
+  previousSchool   String?  @map("previous_school")
+  additionalMsg    String?  @map("additional_message")
+  status           String   @default("NEW") // NEW, CONTACTED, UNDER_REVIEW, APPROVED, REJECTED, CLOSED
+  adminNotes       String?  @map("admin_notes")
+  deletedAt        DateTime? @map("deleted_at")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  @@index([status, createdAt])
+  @@map("admission_enquiries")
+}
+
+model AdmissionDocument {
+  id           String   @id @default(uuid()) @db.Uuid
+  title        String
+  description  String?
+  isMandatory  Boolean  @default(true) @map("is_mandatory")
+  isVerified   Boolean  @default(false) @map("is_verified")
+  displayOrder Int      @default(0) @map("display_order")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  @@map("admission_documents")
+}
+
+model ContactEnquiry {
+  id        String    @id @default(uuid()) @db.Uuid
+  name      String
+  phone     String
+  email     String?
+  subject   String
+  message   String
+  status    String    @default("NEW") // NEW, READ, RESOLVED
+  adminNote String?   @map("admin_note")
+  deletedAt DateTime? @map("deleted_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+
+  @@index([status, createdAt])
+  @@map("contact_enquiries")
+}
+
+// ==============================================================================
+// 6. ACHIEVEMENTS, GALLERY & MANDATORY DISCLOSURE
+// ==============================================================================
+
+model Achievement {
+  id           String    @id @default(uuid()) @db.Uuid
+  studentName  String    @map("student_name")
+  className    String    @map("class_name")
+  academicYear String    @map("academic_year")
+  title        String
+  description  String?
+  photoUrl     String?   @map("photo_url")
+  isHistorical Boolean   @default(false) @map("is_historical")
+  isVerified   Boolean   @default(false) @map("is_verified")
+  isPublished  Boolean   @default(false) @map("is_published")
+  displayOrder Int       @default(0) @map("display_order")
+  deletedAt    DateTime? @map("deleted_at")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  @@index([isPublished, academicYear])
+  @@map("achievements")
+}
+
+model GalleryAlbum {
+  id          String         @id @default(uuid()) @db.Uuid
+  title       String
+  slug        String         @unique
+  category    String         // School Events, Republic Day, Independence Day, Annual Functions, Classroom Activities, Sports, Cultural Activities, Islamic Events, Celebrations
+  description String?
+  eventDate   DateTime?      @map("event_date")
+  coverUrl    String?        @map("cover_url")
+  mediaType   String         @default("PHOTO") @map("media_type") // PHOTO, VIDEO
+  isPublished Boolean        @default(false) @map("is_published")
+  deletedAt   DateTime?      @map("deleted_at")
+  createdAt   DateTime       @default(now()) @map("created_at")
+  updatedAt   DateTime       @updatedAt @map("updated_at")
+  images      GalleryImage[]
+
+  @@index([category, isPublished])
+  @@map("gallery_albums")
+}
+
+model GalleryImage {
+  id           String       @id @default(uuid()) @db.Uuid
+  albumId      String       @map("album_id") @db.Uuid
+  album        GalleryAlbum @relation(fields: [albumId], references: [id], onDelete: Cascade)
+  title        String?
+  caption      String?
+  imageUrl     String       @map("image_url")
+  videoUrl     String?      @map("video_url")
+  displayOrder Int          @default(0) @map("display_order")
+  createdAt    DateTime     @default(now()) @map("created_at")
+  updatedAt    DateTime     @updatedAt @map("updated_at")
+
+  @@index([albumId, displayOrder])
+  @@map("gallery_images")
+}
+
+model MandatoryDisclosure {
+  id           String    @id @default(uuid()) @db.Uuid
+  section      String    // GENERAL_INFO, DOCUMENTS, ACADEMIC_INFO, STAFF_INFO, INFRASTRUCTURE
+  label        String
+  value        String?
+  documentUrl  String?   @map("document_url")
+  documentName String?   @map("document_name")
+  issueDate    DateTime? @map("issue_date")
+  validityDate DateTime? @map("validity_date")
+  isVerified   Boolean   @default(false) @map("is_verified")
+  isPublished  Boolean   @default(true) @map("is_published")
+  displayOrder Int       @default(0) @map("display_order")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  @@index([section, displayOrder])
+  @@map("mandatory_disclosures")
+}
+
+model SchoolDocument {
+  id          String    @id @default(uuid()) @db.Uuid
+  title       String
+  docType     String    @map("doc_type") // PROSPECTUS, POLICY, FORM, ARCHIVE, OTHER
+  description String?
+  fileUrl     String    @map("file_url")
+  fileName    String    @map("file_name")
+  fileSize    Int?      @map("file_size")
+  isPublished Boolean   @default(true) @map("is_published")
+  deletedAt   DateTime? @map("deleted_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  @@index([docType, isPublished])
+  @@map("school_documents")
+}
+
+// ==============================================================================
+// 7. CMS PAGES & SCHOOL SETTINGS
+// ==============================================================================
+
+model WebsitePage {
+  id          String   @id @default(uuid()) @db.Uuid
+  slug        String   @unique
+  title       String
+  subtitle    String?
+  content     Json     // Structured blocks/sections editable in CMS
+  metaTitle   String?  @map("meta_title")
+  metaDesc    String?  @map("meta_desc")
+  isPublished Boolean  @default(true) @map("is_published")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@map("website_pages")
+}
+
+model SchoolSetting {
+  id        String   @id @default(uuid()) @db.Uuid
+  key       String   @unique
+  value     String
+  group     String   @default("GENERAL") // GENERAL, LEADERSHIP, ADMISSIONS, SOCIAL, SEO
+  label     String?
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([group])
+  @@map("school_settings")
+}
